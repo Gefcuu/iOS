@@ -1,0 +1,42 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version && xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Build (archive)
+        run: |
+          set -x
+          xcodebuild -project IPAInspector.xcodeproj \
+            -scheme IPAInspector \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath $PWD/build/IPAInspector.xcarchive \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM=""
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/IPAInspector.xcarchive/Products/Applications/IPAInspector.app Payload/
+          zip -qry IPAInspector-unsigned.ipa Payload
+          ls -lh IPAInspector-unsigned.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IPAInspector-unsigned-ipa
+          path: IPAInspector-unsigned.ipa
